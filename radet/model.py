@@ -139,8 +139,14 @@ def et(
     # Downward long wave from atmosphere
     Rld_MJ = Rld_atm_ASCE(emissivity, fcd, ea, t_avg)
 
+    # Downward long wave from atmosphere at night
+    Rld_night_MJ = Rld_atm_ASCE(emissivity, fcd, ea, tminK_cor)
+
+    # minimum LST
+    LST_min = tminK_cor.subtract(1)
+
     # Daily mean LST 
-    LST_avg = daily_avg_lst(tminK_cor, lst, sunrise_ts, t_avg)
+    LST_avg = daily_avg_lst(LST_min, lst, sunrise_ts, t_avg)
 
     ###################################
     # Initial guess: mu_s = 1, mu_c = 1
@@ -156,8 +162,11 @@ def et(
     LST_canopy = canopy_LST(LST_avg, t_avg, fc, mu_c, mu_s, RHs, delta, gamma)
     LST_soil = soil_LST(LST_avg, LST_canopy, Rs_MJ_cor, Rld_MJ, tauS, tauL, emissivity, albedo)
 
-    # Daily mean net radiation (total, soil and canopy, soil heat flux) (MJ m-2 d-1)
-    Rn, Rnc, Rns, G, AEs = net_radiation(emissivity, LST_canopy, LST_soil, Rs_MJ_cor, Rld_MJ, albedo, tauS, tauL)
+    # Daily net radiation (total, canopy, and soil) (MJ m-2 d-1)
+    Rn, Rnc, Rns = net_radiation(emissivity, LST_canopy, LST_soil, Rs_MJ_cor, Rld_MJ, albedo, tauS, tauL)
+
+    # Daily soil heat flux and available energy (MJ m-2 d-1)
+    G, AEs = soil_heat_flux(Rns, Rld_night_MJ, tauL, sunrise_ts, LST_min, emissivity)
 
     # Isothermal canopy net radiation and isothermal soil available energy
     Rnci = isothermal_canopy_net_radiation(Rnc, tauL, emissivity, t_avg, LST_canopy)
@@ -178,8 +187,11 @@ def et(
     LST_canopy = canopy_LST(LST_avg, t_avg, fc, mu_c, mu_s, RHs, delta, gamma)
     LST_soil = soil_LST(LST_avg, LST_canopy, Rs_MJ_cor, Rld_MJ, tauS, tauL, emissivity, albedo)
 
-    # Daily mean net radiation (total, soil and canopy, soil heat flux) (MJ m-2 d-1)
-    Rn, Rnc, Rns, G, AEs = net_radiation(emissivity, LST_canopy, LST_soil, Rs_MJ_cor, Rld_MJ, albedo, tauS, tauL)
+    # Daily net radiation (total, canopy, and soil) (MJ m-2 d-1)
+    Rn, Rnc, Rns = net_radiation(emissivity, LST_canopy, LST_soil, Rs_MJ_cor, Rld_MJ, albedo, tauS, tauL)
+
+    # Daily soil heat flux and available energy (MJ m-2 d-1)
+    G, AEs = soil_heat_flux(Rns, Rld_night_MJ, tauL, sunrise_ts, LST_min, emissivity)
 
     # Isothermal canopy net radiation and isothermal soil available energy
     Rnci = isothermal_canopy_net_radiation(Rnc, tauL, emissivity, t_avg, LST_canopy)
@@ -299,13 +311,13 @@ def clear_sky_terms(time_start, lat, elev, srad):
     return Rs_MJ.rename('Rs_MJ'), Ra_MJ.rename('Ra_MJ'), fcd.rename('fcd'), sunrise_ts.rename('sunrise_ts')
 
 
-def daily_avg_lst(tminK, lst, sunrise_ts, t_avg):
+def daily_avg_lst(LST_min, lst, sunrise_ts, t_avg):
     """Daily mean land surface temperature
 
     Parameters
     ----------
-    tminK : ee.Image
-        Daily minimum air temperature [K].
+    LST_min : ee.Image
+        Daily minimum land surface temperature [K].
     lst : ee.Image
         Land Surface Temperature [K].
     sunrise_ts : ee.Image
@@ -318,7 +330,6 @@ def daily_avg_lst(tminK, lst, sunrise_ts, t_avg):
     ee.Image
 
     """
-    LST_min = tminK.subtract(1)
     LST_max = lst.expression(
         "LST_min + (LST - LST_min) / (cos((10 - 12.5) / (12.5 - sunrise_ts) / 2 * PI))",
         {"PI": pi, "LST_min": LST_min, "LST": lst, "sunrise_ts": sunrise_ts},
@@ -444,7 +455,7 @@ def RHs_model(ea, esat, delta, LST_soil, t_avg, mu_s, water):
 
 
 def net_radiation(emissivity, LST_canopy, LST_soil, Rs_MJ, Rld_MJ, albedo, tauS, tauL):
-    """
+    """Daily total, canopy, and soil net radiation.
 
     Parameters
     ----------
@@ -467,7 +478,12 @@ def net_radiation(emissivity, LST_canopy, LST_soil, Rs_MJ, Rld_MJ, albedo, tauS,
 
     Returns
     -------
-    ee.Image
+    Rn : ee.Image
+        Total net radiation [MJ m-2 d-1].
+    Rnc : ee.Image
+        Canopy net radiation [MJ m-2 d-1].
+    Rns : ee.Image
+        Soil net radiation [MJ m-2 d-1].
 
     """
     # Net radiation at soil
@@ -490,10 +506,62 @@ def net_radiation(emissivity, LST_canopy, LST_soil, Rs_MJ, Rld_MJ, albedo, tauS,
         }
     ).max(0).rename("Rnc")
 
-    # Soil heat flux
-    G = ee.Image().expression("0.35 * Rns - 1.5", {"Rns": Rns}).rename("G")
-    
-    return Rnc.add(Rns).rename('Rn'), Rnc, Rns, G, Rns.subtract(G).rename('AEs')
+    return Rnc.add(Rns).rename('Rn'), Rnc, Rns
+
+
+def soil_heat_flux(Rns, Rld_night_MJ, tauL, sunrise_ts, LST_min, emissivity):
+    """Daily soil heat flux and available energy from daytime and nighttime radiation.
+
+    Parameters
+    ----------
+    Rns : ee.Image
+        Daily soil net radiation [MJ m-2 d-1].
+    Rld_night_MJ : ee.Image
+        Downward longwave radiation estimated at night [MJ m-2 d-1].
+        This is a full-day-equivalent rate, not energy integrated over the night.
+    tauL : ee.Image
+        Daily longwave transmissivity.
+    sunrise_ts : ee.Image
+        Local solar sunrise time [hours], between 0 and 12.
+    LST_min : ee.Image
+        Daily minimum land surface temperature [K].
+    emissivity : ee.Image
+        Broad-band surface emissivity.
+
+    Returns
+    -------
+    G : ee.Image
+        Daily soil heat flux [MJ m-2 d-1].
+    AEs : ee.Image
+        Daily soil available energy, Rns minus G [MJ m-2 d-1].
+
+    """
+    daylength = ee.Image().expression("(12 - sunrise_ts) * 2", {"sunrise_ts": sunrise_ts})
+
+    # Convert the full-day-equivalent longwave rate to W m-2 before subtraction.
+    Rld_night_W = ee.Image(Rld_night_MJ).multiply(1e6).divide(86400)
+
+    # Integrate the nighttime net longwave flux over the night [MJ m-2 d-1].
+    # Preserve negative values to represent nighttime radiative cooling.
+    Rns_night = ee.Image().expression(
+        "tauL * (Rld_night_W - emissivity * 5.670367e-08 * LST_min ** 4)"
+        " * 60 * 60 * (24 - daylength) / 1e6",
+        {
+            "tauL": tauL, "Rld_night_W": Rld_night_W, "emissivity": emissivity,
+            "LST_min": LST_min, "daylength": daylength,
+        },
+    )
+    Rns_day = Rns.subtract(Rns_night)
+    # Retain the daytime soil heat flux fraction following Norman et al. (1995).
+    Gratio_day = 0.35
+    # Adopt 0.75 based on the bare-sand nighttime fraction of 0.761
+    # reported by Voortman et al. (2015, Table 5).
+    Gratio_night = 0.75
+    G_daytime = Rns_day.multiply(Gratio_day)
+    G_night = Rns_night.multiply(Gratio_night)
+    G = G_daytime.add(G_night).rename("G")
+
+    return G, Rns.subtract(G).rename("AEs")
 
 
 def isothermal_canopy_net_radiation(Rnc, tauL, emissivity, t_avg, LST_canopy):

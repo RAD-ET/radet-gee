@@ -42,6 +42,22 @@ You can also cite the software release via the [Zenodo DOI](https://doi.org/10.5
 
 The primary component of the RADET model is the Image() class. The Image class can be used to compute a single ET image from a single input image.  The Image class should generally be instantiated from an Earth Engine Landsat image using the collection specific methods listed below.  ET image collections can be built by computing ET in a function that is mapped over a collection of input images. 
 
+### Daytime and nighttime soil heat flux (unreleased)
+
+To improve the representation of daily soil heat flux (`G`), soil net radiation (`Rns`) is partitioned into daytime and nighttime contributions. The daytime coefficient retains the existing value of **0.35**, following the soil heat flux parameterization of Norman et al. (1995). For nighttime, RADET adopts **0.75**, informed by the bare-sand nighttime fraction of **0.761** reported by Voortman et al. (2015, Table 5). The adopted value is a model parameter choice based on that result, rather than a universal coefficient reported for all surfaces.
+
+```text
+Rns_day = Rns - Rns_night
+G_daytime = 0.35 * Rns_day
+G_night = 0.75 * Rns_night
+G = G_daytime + G_night
+AEs = Rns - G
+```
+
+Nighttime soil net radiation is estimated from net longwave radiation using minimum land surface temperature, longwave transmissivity, and night length. The full-day-equivalent downward longwave estimate is converted from MJ m-2 d-1 to W m-2 before subtracting emitted longwave radiation; the resulting flux is integrated over nighttime and converted to MJ m-2 d-1. Negative nighttime values are retained to represent radiative cooling.
+
+This formulation replaces `G = 0.35 * Rns - 1.5` and changes the resulting ET estimates. It is an unreleased model revision for collaborator review, separate from the published v0.1.0 formulation. The 0.35 daytime coefficient is applied here to the daytime-integrated soil net radiation.
+
 ## Input Collections
 
 RADET can currently be computed for Landsat Collection 2 Level 2 (SR/ST) images from the following Earth Engine image collections:
@@ -172,3 +188,6 @@ See the [Earth Engine Python installation guide](https://developers.google.com/e
 ## References
 
 Kim, Y., Huntington, J. L., Comini de Andrade, B., Johnson, M. S., Volk, J. M., Majumdar, S., Morton, C., & ReVelle, P. (2026). Thermodynamically constrained surface energy balance using medium-resolution remote sensing for efficient evapotranspiration mapping. *Remote Sensing of Environment*, 344, 115510. https://doi.org/10.1016/j.rse.2026.115510
+Norman, J. M., Kustas, W. P., & Humes, K. S. (1995). Source approach for estimating soil and vegetation energy fluxes in observations of directional radiometric surface temperature. *Agricultural and Forest Meteorology*, 77(3-4), 263-293. https://doi.org/10.1016/0168-1923(95)02265-Y
+
+Voortman, B. R., Bartholomeus, R. P., van der Zee, S. E. A. T. M., Bierkens, M. F. P., & Witte, J. P. M. (2015). Quantifying energy and water fluxes in dry dune ecosystems of the Netherlands. *Hydrology and Earth System Sciences*, 19, 3787-3805. https://doi.org/10.5194/hess-19-3787-2015
