@@ -551,6 +551,20 @@ def soil_heat_flux(Rns, Rld_night_MJ, tauL, sunrise_ts, LST_min, emissivity):
     AEs : ee.Image
         Daily soil available energy, Rns minus G [MJ m-2 d-1].
 
+    References
+    ----------
+    .. [Norman1995] Norman, J., Kustas, W., & Humes, K. (1995).
+       Source approach for estimating soil and vegetation energy fluxes in
+       observations of directional radiometric surface temperature.
+       *Agricultural and Forest Meteorology*, 77(3-4), 263-293.
+       https://doi.org/10.1016/0168-1923(95)02265-Y
+
+    .. [Voortman2015] Voortman, B., Bartholomeus, R., van der Zee, S.,
+       Bierkens, M., & Witte, J. (2015). Quantifying energy and water fluxes
+       in dry dune ecosystems of the Netherlands.
+       *Hydrology and Earth System Sciences*, 19, 3787-3805.
+       https://doi.org/10.5194/hess-19-3787-2015
+
     """
     daylength = ee.Image().expression("(12 - sunrise_ts) * 2", {"sunrise_ts": sunrise_ts})
 
@@ -568,11 +582,14 @@ def soil_heat_flux(Rns, Rld_night_MJ, tauL, sunrise_ts, LST_min, emissivity):
         },
     )
     Rns_day = Rns.subtract(Rns_night)
+
     # Retain the daytime soil heat flux fraction following Norman et al. (1995).
     Gratio_day = 0.35
+
     # Adopt 0.75 based on the bare-sand nighttime fraction of 0.761
     # reported by Voortman et al. (2015, Table 5).
     Gratio_night = 0.75
+
     G_daytime = Rns_day.multiply(Gratio_day)
     G_night = Rns_night.multiply(Gratio_night)
     G = G_daytime.add(G_night).rename("G")
