@@ -188,6 +188,7 @@ See the [Earth Engine Python installation guide](https://developers.google.com/e
 ## References
 
 Kim, Y., Huntington, J. L., Comini de Andrade, B., Johnson, M. S., Volk, J. M., Majumdar, S., Morton, C., & ReVelle, P. (2026). Thermodynamically constrained surface energy balance using medium-resolution remote sensing for efficient evapotranspiration mapping. *Remote Sensing of Environment*, 344, 115510. https://doi.org/10.1016/j.rse.2026.115510
+
 Norman, J. M., Kustas, W. P., & Humes, K. S. (1995). Source approach for estimating soil and vegetation energy fluxes in observations of directional radiometric surface temperature. *Agricultural and Forest Meteorology*, 77(3-4), 263-293. https://doi.org/10.1016/0168-1923(95)02265-Y
 
 Voortman, B. R., Bartholomeus, R. P., van der Zee, S. E. A. T. M., Bierkens, M. F. P., & Witte, J. P. M. (2015). Quantifying energy and water fluxes in dry dune ecosystems of the Netherlands. *Hydrology and Earth System Sciences*, 19, 3787-3805. https://doi.org/10.5194/hess-19-3787-2015

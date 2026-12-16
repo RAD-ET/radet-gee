@@ -21,7 +21,7 @@ def get_source_variable(source, variable, time_start):
 def elevation(source):
     """Get the meteorology elevation based on the temperature source"""
     if utils.is_number(source):
-        return ee.Image.constant(float(source)).rename('elevation')
+        return ee.Image.constant(float(source)).rename("elevation")
     elif source in ["IDAHO_EPSCOR/GRIDMET", "GRIDMET"]:
         return ee.Image("projects/openet/assets/meteorology/gridmet/ancillary/elevation")
     else:
