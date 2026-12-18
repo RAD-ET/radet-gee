@@ -155,7 +155,7 @@ def et(
     mu_s = ee.Number(1)
 
     # Soil surface relative humidity (mu_s=1 leads to RHs = RHa)
-    RHs = ea.divide(esat)
+    RHs = ea.divide(esat).clamp(0, 1)
 
     # Soil and canopy LST
     LST_canopy = canopy_LST(LST_avg, t_avg, fc, mu_c, mu_s, RHs, delta, gamma)
@@ -466,7 +466,7 @@ def RHs_model(ea, esat, delta, LST_soil, t_avg, mu_s, water):
     RHs = ee.Image().expression(
         "ea / (esat + delta * (LST_soil - ta) * (mu_s - 1) / mu_s)",
         {"ea": ea, "esat": esat, "mu_s": mu_s, "delta": delta, "LST_soil": LST_soil, "ta": t_avg}
-    )
+    ).clamp(0, 1)
     
     return RHs.where(water, 1).rename("RHs")
 
