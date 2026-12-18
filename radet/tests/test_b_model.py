@@ -581,22 +581,22 @@ def test_aerodynamic_term(lc_aero_mask, fc, LST_soil, RHs, delta, gamma, u2, ea,
     'lai, lst, albedo, emis, elev, lc_aero, lc_water, tmin, tmax, qa, u10, srad, meteo_elev, time, lat, lon, expected',
     [
         # Non-agricultural landcover (no aerodynamic enhancement)
-        [0.1, 327, 0.18, 0.98, 10, 0, 0, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 1.2815],
-        [0.5, 323, 0.19, 0.97, 10, 0, 0, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 2.2400],
+        [0.1, 327, 0.18, 0.98, 10, 0, 0, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 1.2818],
+        [0.5, 323, 0.19, 0.97, 10, 0, 0, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 2.2401],
         [2.0, 313, 0.19, 0.97, 10, 0, 0, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 4.4798],
         [3.5, 304, 0.15, 0.97, 10, 0, 0, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 5.5181],
         # Agricultural landcover (to trigger aerodynamic enhancement)
-        [0.1, 327, 0.18, 0.98, 10, 1, 0, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 1.3800],
-        [0.5, 323, 0.19, 0.97, 10, 1, 0, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 2.6706],
+        [0.1, 327, 0.18, 0.98, 10, 1, 0, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 1.3803],
+        [0.5, 323, 0.19, 0.97, 10, 1, 0, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 2.6707],
         [2.0, 313, 0.19, 0.97, 10, 1, 0, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 5.7888],
         [3.5, 304, 0.15, 0.97, 10, 1, 0, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 7.3732],
         # Mimic NLCD=90 with switch in aero mask based on LAI
-        [0.1, 327, 0.18, 0.98, 10, 1, 0, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 1.3800],
-        [0.5, 323, 0.19, 0.97, 10, 1, 0, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 2.6706],
+        [0.1, 327, 0.18, 0.98, 10, 1, 0, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 1.3803],
+        [0.5, 323, 0.19, 0.97, 10, 1, 0, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 2.6707],
         [2.0, 313, 0.19, 0.97, 10, 0, 0, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 4.4798],
         [3.5, 304, 0.15, 0.97, 10, 0, 0, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 5.5181],
         # Water landcover
-        [0.0, 327, 0.001, 0.99, 10, 1, 1, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 5.2228],
+        [0.0, 327, 0.001, 0.99, 10, 1, 1, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 5.2233],
     ]
 )
 def test_et(
@@ -627,7 +627,7 @@ def test_et(
 @pytest.mark.parametrize(
     'Rns, sunrise_ts, tauL, expected_G, expected_AEs',
     [
-        # Incoming longwave is 300 W m-2 and outgoing longwave is 400 W m-2.
+        # Daily-equivalent incoming and outgoing longwave rates are 25.92 and 34.56 MJ m-2 d-1.
         (10, 6, 0.5, 2.636, 7.364),
         (10, 4, 0.5, 2.924, 7.076),
         (10, 0, 0.5, 3.5, 6.5),
@@ -637,8 +637,7 @@ def test_et(
 )
 def test_soil_heat_flux(Rns, sunrise_ts, tauL, expected_G, expected_AEs):
     emissivity = 0.98
-    LST_min = (400 / (emissivity * 5.670367e-08)) ** 0.25
-    # Express the 300 W m-2 nighttime estimate as a full-day-equivalent MJ rate.
+    LST_min = (34.56 / (emissivity * model.SIG)) ** 0.25
     Rld_night_MJ = 25.92
     g, aes = model.soil_heat_flux(
         ee.Image(Rns), ee.Image(Rld_night_MJ), ee.Image(tauL),
@@ -648,3 +647,15 @@ def test_soil_heat_flux(Rns, sunrise_ts, tauL, expected_G, expected_AEs):
     assert output['G'] == pytest.approx(expected_G, abs=1e-6)
     assert output['AEs'] == pytest.approx(expected_AEs, abs=1e-6)
     assert output['G'] + output['AEs'] == pytest.approx(Rns, abs=1e-6)
+
+
+@pytest.mark.parametrize('Rns', [0, 10])
+def test_soil_heat_flux_caps_positive_nighttime_radiation(Rns):
+    # Incoming longwave exceeds emission, so the entire daily Rns goes to daytime.
+    g, aes = model.soil_heat_flux(
+        ee.Image(Rns), ee.Image(36), ee.Image(0.5),
+        ee.Image(6), ee.Image(280), ee.Image(0.98),
+    )
+    output = utils.constant_image_value(ee.Image.cat(g, aes))
+    assert output['G'] == pytest.approx(0.35 * Rns, abs=1e-6)
+    assert output['AEs'] == pytest.approx(0.65 * Rns, abs=1e-6)

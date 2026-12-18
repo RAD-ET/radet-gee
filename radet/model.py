@@ -3,6 +3,7 @@ import math
 import ee
 
 pi = math.pi
+# Stefan-Boltzmann constant [MJ m-2 d-1 K-4], ASCE-EWRI (2005), Eq. 17.
 SIG = 4.901e-9
 
 
@@ -568,19 +569,16 @@ def soil_heat_flux(Rns, Rld_night_MJ, tauL, sunrise_ts, LST_min, emissivity):
     """
     daylength = ee.Image().expression("(12 - sunrise_ts) * 2", {"sunrise_ts": sunrise_ts})
 
-    # Convert the full-day-equivalent longwave rate to W m-2 before subtraction.
-    Rld_night_W = ee.Image(Rld_night_MJ).multiply(1e6).divide(86400)
-
-    # Integrate the nighttime net longwave flux over the night [MJ m-2 d-1].
-    # Preserve negative values to represent nighttime radiative cooling.
+    # Scale the daily-equivalent net longwave rate by the fraction of the day
+    # spent in darkness. Cap nighttime net radiation at zero before partitioning.
     Rns_night = ee.Image().expression(
-        "tauL * (Rld_night_W - emissivity * 5.670367e-08 * LST_min ** 4)"
-        " * 60 * 60 * (24 - daylength) / 1e6",
+        "tauL * (Rld_night_MJ - emissivity * SIG * LST_min ** 4)"
+        " * (24 - daylength) / 24",
         {
-            "tauL": tauL, "Rld_night_W": Rld_night_W, "emissivity": emissivity,
-            "LST_min": LST_min, "daylength": daylength,
+            "tauL": tauL, "Rld_night_MJ": Rld_night_MJ, "emissivity": emissivity,
+            "SIG": SIG, "LST_min": LST_min, "daylength": daylength,
         },
-    )
+    ).min(0)
     Rns_day = Rns.subtract(Rns_night)
 
     # Retain the daytime soil heat flux fraction following Norman et al. (1995).
@@ -794,7 +792,7 @@ def aerodynamic_term(del_LC, fc, LST_soil, RHs, delta, gamma, u2, esat, ea):
 
 
 def Rld_atm_ASCE(emissivity, fcd, ea, t_avg):
-    """Downward long wave radiation from atmosphere
+    """Downward atmospheric longwave radiation [MJ m-2 d-1].
 
     Parameters
     ----------

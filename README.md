@@ -47,6 +47,7 @@ The primary component of the RADET model is the Image() class. The Image class c
 To improve the representation of daily soil heat flux (`G`), soil net radiation (`Rns`) is partitioned into daytime and nighttime contributions. The daytime coefficient retains the existing value of **0.35**, following the soil heat flux parameterization of Norman et al. (1995). For nighttime, RADET adopts **0.75**, informed by the bare-sand nighttime fraction of **0.761** reported by Voortman et al. (2015, Table 5). The adopted value is a model parameter choice based on that result, rather than a universal coefficient reported for all surfaces.
 
 ```text
+Rns_night = min(Rns_night_raw, 0)
 Rns_day = Rns - Rns_night
 G_daytime = 0.35 * Rns_day
 G_night = 0.75 * Rns_night
@@ -54,7 +55,7 @@ G = G_daytime + G_night
 AEs = Rns - G
 ```
 
-Nighttime soil net radiation is estimated from net longwave radiation using minimum land surface temperature, longwave transmissivity, and night length. The full-day-equivalent downward longwave estimate is converted from MJ m-2 d-1 to W m-2 before subtracting emitted longwave radiation; the resulting flux is integrated over nighttime and converted to MJ m-2 d-1. Negative nighttime values are retained to represent radiative cooling.
+Nighttime soil net radiation is estimated from net longwave radiation using minimum land surface temperature, longwave transmissivity, and night length. Both incoming and emitted longwave radiation use the [ASCE-EWRI (2005, Eq. 17)](https://content.mesonet.org/mesonet/site_files/ASCE_Evapotranspiration_Formula.pdf#page=30) Stefan-Boltzmann constant (`4.901e-9 MJ m-2 d-1 K-4`). The model multiplies the daily-equivalent net longwave rate by longwave transmissivity and the nighttime fraction of the day, `(24 - daylength) / 24`. The model caps nighttime soil net radiation at zero before computing the daytime residual. Since daily soil net radiation is nonnegative, daytime soil heat flux is nonnegative and nighttime soil heat flux is nonpositive.
 
 This formulation replaces `G = 0.35 * Rns - 1.5` and changes the resulting ET estimates. It is an unreleased model revision for collaborator review, separate from the published v0.1.0 formulation. The 0.35 daytime coefficient is applied here to the daytime-integrated soil net radiation.
 
