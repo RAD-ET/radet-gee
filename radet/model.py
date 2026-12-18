@@ -61,7 +61,7 @@ def et(
     latitude : ee.Image, optional
         Latitude [deg].
     longitude : ee.Image, optional
-        Latitude [deg].
+        Longitude [deg].
 
     Returns
     -------

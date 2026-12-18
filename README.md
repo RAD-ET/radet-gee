@@ -132,7 +132,7 @@ radet-gee/
 
 ### 1. Download and Install Anaconda/Miniconda
 
-Either [Anaconda](https://www.anaconda.com/products/individual) or [Miniconda](https://docs.conda.io/en/latest/miniconda.html) is required for managing Python packages (Python >= 3.10 recommended).
+Either [Anaconda](https://www.anaconda.com/products/individual) or [Miniconda](https://docs.conda.io/en/latest/miniconda.html) is required for managing Python packages (Python >= 3.11 recommended).
 
 **Windows users:** After installation, open Anaconda Prompt and run `conda init powershell` to add conda to PowerShell.
 

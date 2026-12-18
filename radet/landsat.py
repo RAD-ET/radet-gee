@@ -21,7 +21,6 @@ def evi2(landsat_image):
         Remote Sensing of Environment, 112, 3833–3845,
         https://doi.org/10.1016/j.rse.2008.06.006
 
-
     """
     return landsat_image.expression(
         "2.5 * (nir - red) / (nir + red * 2.4 + 1)",
@@ -279,6 +278,8 @@ def cloud_mask_C2_l457(landsat_image):
     return mask
 
 
+# TODO: The binary strings don't match the values in this function
+#   They were probably just copied from the l457 function
 def cloud_mask_C2_l89(landsat_image):
     """Cloud mask (Landsat 8/9)
 
@@ -336,9 +337,9 @@ def water_mask(product="GLO"):
     elif product.upper() == "OSM":
         water_mask = ee.Image("projects/openet/assets/features/water_mask_osm_0p001")
     else:
-        raise ValueError(f'unsupported water mask product type: {product}')
+        raise ValueError(f"unsupported water mask product type: {product}")
 
-    return water_mask.rename('water_mask')
+    return water_mask.rename("water_mask")
 
 
 # TODO: Move to openet.core
@@ -368,37 +369,37 @@ def lst_source_image(lst_source, mask_image):
     """
     # Merging with an empty base image is needed so that an empty/masked image is
     #   returned if the target scene_id is not present in the source collection
-    base_img = mask_image.multiply(0).selfMask().set({'lst_source_id': 'None'})
+    base_img = mask_image.multiply(0).selfMask().set({"lst_source_id": "None"})
 
     lst_image = ee.Image(
         ee.ImageCollection(lst_source)
-        .filter(ee.Filter.eq('scene_id', mask_image.get('system:index')))
-        .select([0], ['lst'])
-        .map(lambda img: img.set({'lst_source_id': img.get('system:id')}))
+        .filter(ee.Filter.eq("scene_id", mask_image.get("system:index")))
+        .select([0], ["lst"])
+        .map(lambda img: img.set({"lst_source_id": img.get("system:id")}))
         .merge(ee.ImageCollection([base_img]))
         .first()
         .updateMask(mask_image.mask())
     )
     # # Could use the input LST as a fallback if the scene is missing from LST source
     # #   instead of returning a masked image
-    # .merge(ee.ImageCollection([lst_image.set({'lst_source_id': self._id})]))
+    # .merge(ee.ImageCollection([lst_image.set({"lst_source_id": self._id})]))
 
     # Save the lst_source_id property since tscale_factor multiply call below drops it
-    lst_source_id = lst_image.get('lst_source_id')
+    lst_source_id = lst_image.get("lst_source_id")
 
     # The OpenET LST images are scaled, so assume the image need to be unscaled,
     #   but set a default scale_factor to 1
     lst_scale_factor = (
-        ee.Dictionary({'scale_factor': lst_image.get('scale_factor')})
-        .combine({'scale_factor': 1.0}, overwrite=False)
+        ee.Dictionary({"scale_factor": lst_image.get("scale_factor")})
+        .combine({"scale_factor": 1.0}, overwrite=False)
     )
 
     return (
-        lst_image.multiply(ee.Number(lst_scale_factor.get('scale_factor')))
-        .rename(['lst'])
+        lst_image.multiply(ee.Number(lst_scale_factor.get("scale_factor")))
+        .rename(["lst"])
         .set({
-            'system:index': mask_image.get('system:index'),
-            'lst_source_id': lst_source_id,
-            # 'scene_id': mask_image.get('system:index'),
+            "system:index": mask_image.get("system:index"),
+            "lst_source_id": lst_source_id,
+            # "scene_id": mask_image.get("system:index"),
         })
     )

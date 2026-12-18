@@ -699,7 +699,7 @@ class Image:
 
     @lazy_property
     def latitude(self):
-        """Longitude [deg]"""
+        """Latitude [deg]"""
         if ("latitude" not in self.init_kwargs.keys()) or (not self.init_kwargs["latitude"]):
             return self.lai.multiply(0).add(ee.Image.pixelLonLat().select(["latitude"]))
             # return ee.Image.pixelLonLat().select(["latitude"])
@@ -712,7 +712,7 @@ class Image:
 
     @lazy_property
     def longitude(self):
-        """Latitude [deg]"""
+        """Longitude [deg]"""
         if ("longitude" not in self.init_kwargs.keys()) or (not self.init_kwargs["longitude"]):
             return self.lai.multiply(0).add(ee.Image.pixelLonLat().select(["longitude"]))
             # return ee.Image.pixelLonLat().select(["longitude"])

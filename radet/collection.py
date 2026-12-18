@@ -434,7 +434,9 @@ class Collection:
                     raise ValueError(f'{et_reference_param} was not set')
 
             if self.model_args['et_reference_resample'] not in ['bilinear', 'bicubic', 'nearest']:
-                raise ValueError(f'unsupported interp_resample: {interp_resample}')
+                raise ValueError(
+                    f'unsupported et_reference_resample: {self.model_args["et_reference_resample"]}'
+                )
 
             if type(self.model_args['et_reference_source']) is str:
                 # Assume a string source is a single image collection ID
