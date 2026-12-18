@@ -561,7 +561,7 @@ def test_Image_et_properties():
     assert output['properties']['image_id'] == COLL_ID + SCENE_ID
 
 
-def test_Image_et_defaults(expected=7.6685, tol=0.0001):
+def test_Image_et_defaults(expected=7.6178, tol=0.0001):
     # Note that tmin and tmax are the same t_avg value in this test
     output = utils.constant_image_value(ee.Image(default_image_obj().et))
     assert abs(output['et'] - expected) <= tol

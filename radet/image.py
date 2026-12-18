@@ -330,7 +330,7 @@ class Image:
         #     cloudmask_args["snow_flag"] = True
         # cloud_mask = openet.core.common.landsat_c2_sr_cloud_mask(sr_image, **cloudmask_args)
 
-        if ('lst_source' in kwargs.keys()) and kwargs['lst_source']:
+        if ("lst_source" in kwargs.keys()) and kwargs["lst_source"]:
             # Force the LST correction flag to False if the LST source parameter is set
             c2_lst_correct = False
         elif "c2_lst_correct" in kwargs.keys():
@@ -342,12 +342,12 @@ class Image:
 
         if c2_lst_correct:
             lst_image = openet.core.common.landsat_c2_sr_lst_correct(sr_image)
-        elif ('lst_source' in kwargs.keys()) and kwargs['lst_source']:
+        elif ("lst_source" in kwargs.keys()) and kwargs["lst_source"]:
             # Use an LST image from a separate LST source collection
             # Leaving param in kwargs for now so it will be written as an output property
             # Can't use the LST band as the mask since it may have emissivity holes
             lst_image = landsat.lst_source_image(
-                lst_source=kwargs['lst_source'], mask_image=sr_image.select(['SR_B3'])
+                lst_source=kwargs["lst_source"], mask_image=sr_image.select(["SR_B3"])
             )
         else:
             lst_image = prep_image.select(["lst"])
@@ -422,7 +422,7 @@ class Image:
             # CGM - The time and mask bands are needed for the interpolation
             elif v.lower() == "mask":
                 output_images.append(self.mask)
-            elif v.lower() == 'time':
+            elif v.lower() == "time":
                 output_images.append(self.time)
             else:
                 raise ValueError(f"unsupported variable: {v}")
@@ -606,9 +606,9 @@ class Image:
             )
             lc_img = (
                 lc_coll.filter(ee.Filter.calendarRange(lc_year, lc_year, "year")).first()
-                .set({'landcover_year': lc_year})
+                .set({"landcover_year": lc_year})
             )
-        elif self.landcover_source == 'USGS/NLCD_RELEASES/2020_REL/NALCMS':
+        elif self.landcover_source == "USGS/NLCD_RELEASES/2020_REL/NALCMS":
             lc_img = ee.Image(self.landcover_source)
         elif self.landcover_source in ["ESA/WorldCover/v100/2020", "ESA/WorldCover/v200/2021"]:
             lc_img = ee.Image(self.landcover_source)
@@ -636,7 +636,7 @@ class Image:
             aero_classes = [11, 81, 82, 95]
             aero_lai_classes = [90]
             water_classes = [11]
-        elif self.landcover_source == 'USGS/NLCD_RELEASES/2020_REL/NALCMS':
+        elif self.landcover_source == "USGS/NLCD_RELEASES/2020_REL/NALCMS":
             # NALCMS provides coverage for Mexico, USA, and Canada
             aero_classes = [18, 15]
             aero_lai_classes = [14]  # Wetland
@@ -677,23 +677,23 @@ class Image:
         if water_classes is None:
             raise ValueError("lc_water_classes parameter must be set for custom landcover sources")
 
-        return {'aero': aero_classes, 'aero_lai': aero_lai_classes, 'water': water_classes}
+        return {"aero": aero_classes, "aero_lai": aero_lai_classes, "water": water_classes}
 
     @lazy_property
     def lc_aero_mask(self):
-        if self.lc_classes['aero']:
+        if self.lc_classes["aero"]:
             return model.aerodynamic_mask(
                 landcover=self.landcover, lai=self.lai,
-                aero_classes=self.lc_classes['aero'],
-                aero_lai_classes=self.lc_classes['aero_lai']
+                aero_classes=self.lc_classes["aero"],
+                aero_lai_classes=self.lc_classes["aero_lai"]
             )
         else:
             return self.landcover.multiply(0).rename("aero_mask")
 
     @lazy_property
     def lc_water_mask(self):
-        if self.lc_classes['water']:
-            return model.water_mask(landcover=self.landcover, water_classes=self.lc_classes['water'])
+        if self.lc_classes["water"]:
+            return model.water_mask(landcover=self.landcover, water_classes=self.lc_classes["water"])
         else:
             return self.landcover.multiply(0).rename("water_mask")
 
@@ -750,5 +750,5 @@ class Image:
         return (
             self.mask
             .double().multiply(0).add(utils.date_to_time_0utc(self.date))
-            .rename(['time']).set(self.properties)
+            .rename(["time"]).set(self.properties)
         )

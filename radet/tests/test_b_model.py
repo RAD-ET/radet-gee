@@ -229,8 +229,10 @@ def test_Rld_atm_ASCE(emissivity, fcd, ea, t_avg, expected):
     ]
 )
 def test_daily_avg_lst(tminK, lst, sunrise_ts, t_avg, expected):
+    # Convert minimum air temperature to minimum land surface temperature.
+    LST_min = ee.Image(tminK).subtract(1)
     output = utils.constant_image_value(
-        model.daily_avg_lst(ee.Image(tminK), ee.Image(lst), sunrise_ts, t_avg)
+        model.daily_avg_lst(LST_min, ee.Image(lst), sunrise_ts, t_avg)
     )
     assert abs(output['constant'] - expected) <= 0.0001
 
@@ -297,25 +299,22 @@ def test_soil_LST_a(LST_avg, LST_canopy, Rs_MJ, Rld_MJ, tauS, tauL, emissivity, 
 
 
 @pytest.mark.parametrize(
-    'emissivity, LST_canopy, LST_soil, Rs_MJ, Rld_MJ, albedo, tauS, tauL, Rn, Rnc, Rns, G, AEs',
+    'emissivity, LST_canopy, LST_soil, Rs_MJ, Rld_MJ, albedo, tauS, tauL, Rn, Rnc, Rns',
     [
-        [0.98, 301.21, 311.47, 30.56, 32.8159, 0.18, 0.9455, 0.9094, 13.1848,  1.2705, 11.9143,  2.6700,  9.2443],
-        [0.97, 301.78, 312.05, 30.56, 32.4811, 0.19, 0.7558, 0.6219, 14.2932,  5.5531,  8.7401,  1.5591,  7.1811],
-        [0.97, 301.63, 307.75, 30.56, 32.4811, 0.19, 0.3263, 0.1496, 17.3913, 13.6341,  3.7572, -0.1850,  3.9422],
-        [0.97, 301.00, 301.00, 30.56, 32.4811, 0.15, 0.1409, 0.0360, 19.4339, 16.0094,  3.4245, -0.3014,  3.7259],
+        [0.98, 301.21, 311.47, 30.56, 32.8159, 0.18, 0.9455, 0.9094, 13.1848,  1.2705, 11.9143],
+        [0.97, 301.78, 312.05, 30.56, 32.4811, 0.19, 0.7558, 0.6219, 14.2932,  5.5531,  8.7401],
+        [0.97, 301.63, 307.75, 30.56, 32.4811, 0.19, 0.3263, 0.1496, 17.3913, 13.6341,  3.7572],
+        [0.97, 301.00, 301.00, 30.56, 32.4811, 0.15, 0.1409, 0.0360, 19.4339, 16.0094,  3.4245],
     ]
 )
-def test_net_radiation_a(emissivity, LST_canopy, LST_soil, Rs_MJ, Rld_MJ, albedo, tauS, tauL, Rn, Rnc, Rns, G, AEs):
-    output = utils.constant_image_value(
-        model.net_radiation(emissivity, LST_canopy, LST_soil, Rs_MJ, Rld_MJ, albedo, tauS, tauL)
+def test_net_radiation_a(emissivity, LST_canopy, LST_soil, Rs_MJ, Rld_MJ, albedo, tauS, tauL, Rn, Rnc, Rns):
+    rn, rnc, rns = model.net_radiation(
+        emissivity, LST_canopy, LST_soil, Rs_MJ, Rld_MJ, albedo, tauS, tauL
     )
-    # print('\n{:7.4f}, {:7.4f}, {:7.4f}, {:7.4f}, {:7.4f}'.format(
-    #     output['Rn'], output['Rnc'], output['Rns'], output['G'], output['AEs']))
+    output = utils.constant_image_value(ee.Image.cat(rn, rnc, rns))
     assert abs(output['Rn'] - Rn) <= 0.0001
     assert abs(output['Rnc'] - Rnc) <= 0.0001
     assert abs(output['Rns'] - Rns) <= 0.0001
-    assert abs(output['G'] - G) <= 0.0001
-    assert abs(output['AEs'] - AEs) <= 0.0001
 
 
 @pytest.mark.parametrize(
@@ -442,25 +441,22 @@ def test_soil_LST_b(LST_avg, LST_canopy, Rs_MJ, Rld_MJ, tauS, tauL, emissivity, 
 
 
 @pytest.mark.parametrize(
-    'emissivity, LST_canopy, LST_soil, Rs_MJ, Rld_MJ, albedo, tauS, tauL, Rn, Rnc, Rns, G, AEs',
+    'emissivity, LST_canopy, LST_soil, Rs_MJ, Rld_MJ, albedo, tauS, tauL, Rn, Rnc, Rns',
     [
-        [0.98, 301.13, 311.50, 30.56, 32.8159, 0.18, 0.9455, 0.9094, 13.1727,  1.2797, 11.8931,  2.6626,  9.2305],
-        [0.97, 301.52, 312.21, 30.56, 32.4811, 0.19, 0.7558, 0.6219, 14.2870,  5.6907,  8.5963,  1.5087,  7.0876],
-        [0.97, 301.47, 308.60, 30.56, 32.4811, 0.19, 0.3263, 0.1496, 17.3915, 14.1783,  3.2132, -0.3754,  3.5886],
-        [0.97, 301.00, 301.00, 30.56, 32.4811, 0.15, 0.1409, 0.0360, 19.4339, 16.0094,  3.4245, -0.3014,  3.7259],
+        [0.98, 301.13, 311.50, 30.56, 32.8159, 0.18, 0.9455, 0.9094, 13.1727,  1.2797, 11.8931],
+        [0.97, 301.52, 312.21, 30.56, 32.4811, 0.19, 0.7558, 0.6219, 14.2870,  5.6907,  8.5963],
+        [0.97, 301.47, 308.60, 30.56, 32.4811, 0.19, 0.3263, 0.1496, 17.3915, 14.1783,  3.2132],
+        [0.97, 301.00, 301.00, 30.56, 32.4811, 0.15, 0.1409, 0.0360, 19.4339, 16.0094,  3.4245],
     ]
 )
-def test_net_radiation_b(emissivity, LST_canopy, LST_soil, Rs_MJ, Rld_MJ, albedo, tauS, tauL, Rn, Rnc, Rns, G, AEs):
-    output = utils.constant_image_value(
-        model.net_radiation(emissivity, LST_canopy, LST_soil, Rs_MJ, Rld_MJ, albedo, tauS, tauL)
+def test_net_radiation_b(emissivity, LST_canopy, LST_soil, Rs_MJ, Rld_MJ, albedo, tauS, tauL, Rn, Rnc, Rns):
+    rn, rnc, rns = model.net_radiation(
+        emissivity, LST_canopy, LST_soil, Rs_MJ, Rld_MJ, albedo, tauS, tauL
     )
-    # print('\n{:7.4f}, {:7.4f}, {:7.4f}, {:7.4f}, {:7.4f}'.format(
-    #     output['Rn'], output['Rnc'], output['Rns'], output['G'], output['AEs']))
+    output = utils.constant_image_value(ee.Image.cat(rn, rnc, rns))
     assert abs(output['Rn'] - Rn) <= 0.0001
     assert abs(output['Rnc'] - Rnc) <= 0.0001
     assert abs(output['Rns'] - Rns) <= 0.0001
-    assert abs(output['G'] - G) <= 0.0001
-    assert abs(output['AEs'] - AEs) <= 0.0001
 
 
 @pytest.mark.parametrize(
@@ -585,22 +581,22 @@ def test_aerodynamic_term(lc_aero_mask, fc, LST_soil, RHs, delta, gamma, u2, ea,
     'lai, lst, albedo, emis, elev, lc_aero, lc_water, tmin, tmax, qa, u10, srad, meteo_elev, time, lat, lon, expected',
     [
         # Non-agricultural landcover (no aerodynamic enhancement)
-        [0.1, 327, 0.18, 0.98, 10, 0, 0, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 1.3970],
-        [0.5, 323, 0.19, 0.97, 10, 0, 0, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 2.3718],
-        [2.0, 313, 0.19, 0.97, 10, 0, 0, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 4.6267],
-        [3.5, 304, 0.15, 0.97, 10, 0, 0, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 5.8588],
+        [0.1, 327, 0.18, 0.98, 10, 0, 0, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 1.2818],
+        [0.5, 323, 0.19, 0.97, 10, 0, 0, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 2.2401],
+        [2.0, 313, 0.19, 0.97, 10, 0, 0, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 4.4798],
+        [3.5, 304, 0.15, 0.97, 10, 0, 0, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 5.5181],
         # Agricultural landcover (to trigger aerodynamic enhancement)
-        [0.1, 327, 0.18, 0.98, 10, 1, 0, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 1.4958],
-        [0.5, 323, 0.19, 0.97, 10, 1, 0, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 2.8026],
-        [2.0, 313, 0.19, 0.97, 10, 1, 0, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 5.9374],
-        [3.5, 304, 0.15, 0.97, 10, 1, 0, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 7.7139],
+        [0.1, 327, 0.18, 0.98, 10, 1, 0, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 1.3803],
+        [0.5, 323, 0.19, 0.97, 10, 1, 0, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 2.6707],
+        [2.0, 313, 0.19, 0.97, 10, 1, 0, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 5.7888],
+        [3.5, 304, 0.15, 0.97, 10, 1, 0, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 7.3732],
         # Mimic NLCD=90 with switch in aero mask based on LAI
-        [0.1, 327, 0.18, 0.98, 10, 1, 0, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 1.4958],
-        [0.5, 323, 0.19, 0.97, 10, 1, 0, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 2.8026],
-        [2.0, 313, 0.19, 0.97, 10, 0, 0, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 4.6267],
-        [3.5, 304, 0.15, 0.97, 10, 0, 0, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 5.8588],
+        [0.1, 327, 0.18, 0.98, 10, 1, 0, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 1.3803],
+        [0.5, 323, 0.19, 0.97, 10, 1, 0, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 2.6707],
+        [2.0, 313, 0.19, 0.97, 10, 0, 0, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 4.4798],
+        [3.5, 304, 0.15, 0.97, 10, 0, 0, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 5.5181],
         # Water landcover
-        [0.0, 327, 0.001, 0.99, 10, 1, 1, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 5.4029],
+        [0.0, 327, 0.001, 0.99, 10, 1, 1, 289.6, 312.4, 0.00937, 1.8, 353.7, 10, SCENE_TIME, 38.905, -121.668, 5.2233],
     ]
 )
 def test_et(
@@ -626,3 +622,40 @@ def test_et(
     ))
     # print('\n{:6.4f}'.format(output['ET']))
     assert abs(output['ET'] - expected) <= 0.0001
+
+
+@pytest.mark.parametrize(
+    'Rns, sunrise_ts, tauL, expected_G, expected_AEs',
+    [
+        # Daily-equivalent incoming and outgoing longwave rates are 25.92 and 34.56 MJ m-2 d-1.
+        (10, 6, 0.5, 2.636, 7.364),
+        (10, 4, 0.5, 2.924, 7.076),
+        (10, 0, 0.5, 3.5, 6.5),
+        (0, 12, 0.5, -1.728, 1.728),
+        (10, 6, 0, 3.5, 6.5),
+    ],
+)
+def test_soil_heat_flux(Rns, sunrise_ts, tauL, expected_G, expected_AEs):
+    emissivity = 0.98
+    LST_min = (34.56 / (emissivity * model.SIG)) ** 0.25
+    Rld_night_MJ = 25.92
+    g, aes = model.soil_heat_flux(
+        ee.Image(Rns), ee.Image(Rld_night_MJ), ee.Image(tauL),
+        ee.Image(sunrise_ts), ee.Image(LST_min), ee.Image(emissivity),
+    )
+    output = utils.constant_image_value(ee.Image.cat(g, aes))
+    assert output['G'] == pytest.approx(expected_G, abs=1e-6)
+    assert output['AEs'] == pytest.approx(expected_AEs, abs=1e-6)
+    assert output['G'] + output['AEs'] == pytest.approx(Rns, abs=1e-6)
+
+
+@pytest.mark.parametrize('Rns', [0, 10])
+def test_soil_heat_flux_caps_positive_nighttime_radiation(Rns):
+    # Incoming longwave exceeds emission, so the entire daily Rns goes to daytime.
+    g, aes = model.soil_heat_flux(
+        ee.Image(Rns), ee.Image(36), ee.Image(0.5),
+        ee.Image(6), ee.Image(280), ee.Image(0.98),
+    )
+    output = utils.constant_image_value(ee.Image.cat(g, aes))
+    assert output['G'] == pytest.approx(0.35 * Rns, abs=1e-6)
+    assert output['AEs'] == pytest.approx(0.65 * Rns, abs=1e-6)
