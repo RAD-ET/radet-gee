@@ -639,7 +639,7 @@ def test_DIF_model(Rnc, AEs, RHs, mu_c, mu_s, delta, gamma, expected):
 )
 def test_aerodynamic_term(lc_aero_mask, fc, LST_soil, RHs, delta, gamma, u2, ea, esat, expected):
     output = utils.constant_image_value(model.aerodynamic_term(
-        lc_aero_mask=lc_aero_mask, fc=fc, LST_soil=LST_soil, RHs=RHs,
+        del_LC=lc_aero_mask, fc=fc, LST_soil=LST_soil, RHs=RHs,
         delta=delta, gamma=gamma, u2=u2, esat=esat, ea=ea
     ))
     # print('\n{:6.4f}'.format(output['ET_Aero']))
