@@ -117,7 +117,10 @@ def ndwi(landsat_image):
 
     References
     ----------
-
+    .. [McFeeters1996] McFeeters, S. (1996). The use of the Normalized
+        Difference Water Index (NDWI) in the delineation of open water features.
+        International Journal of Remote Sensing, 17(7), 1425–1432.
+        https://doi.org/10.1080/01431169608948714
 
     """
     return ee.Image(landsat_image).normalizedDifference(["green", "nir"]).rename("ndwi").unmask(0)
@@ -278,8 +281,6 @@ def cloud_mask_C2_l457(landsat_image):
     return mask
 
 
-# TODO: The binary strings don't match the values in this function
-#   They were probably just copied from the l457 function
 def cloud_mask_C2_l89(landsat_image):
     """Cloud mask (Landsat 8/9)
 
@@ -295,7 +296,7 @@ def cloud_mask_C2_l89(landsat_image):
     Notes
     -----
     clear sky value = 21824  (0101010101000000)
-    water value     = 21952  (0001010110000000)
+    water value     = 21952  (0101010111000000)
 
     """
     quality = landsat_image.select("QA_PIXEL")
