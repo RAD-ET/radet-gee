@@ -3,6 +3,7 @@ import math
 import ee
 
 pi = math.pi
+# Stefan-Boltzmann constant [MJ m-2 d-1 K-4], ASCE-EWRI (2005), Eq. 17.
 SIG = 4.901e-9
 
 
@@ -60,7 +61,7 @@ def et(
     latitude : ee.Image, optional
         Latitude [deg].
     longitude : ee.Image, optional
-        Latitude [deg].
+        Longitude [deg].
 
     Returns
     -------
@@ -137,8 +138,14 @@ def et(
     # Downward long wave from atmosphere
     Rld_MJ = Rld_atm_ASCE(emissivity, fcd, ea, t_avg)
 
+    # Downward long wave from atmosphere at night
+    Rld_night_MJ = Rld_atm_ASCE(emissivity, fcd, ea, tminK_cor)
+
+    # minimum LST
+    LST_min = tminK_cor.subtract(1)
+
     # Daily mean LST 
-    LST_avg = daily_avg_lst(tminK_cor, lst, sunrise_ts, t_avg)
+    LST_avg = daily_avg_lst(LST_min, lst, sunrise_ts, t_avg)
 
     ###################################
     # Initial guess: mu_s = 1, mu_c = 1
@@ -148,14 +155,17 @@ def et(
     mu_s = ee.Number(1)
 
     # Soil surface relative humidity (mu_s=1 leads to RHs = RHa)
-    RHs = ea.divide(esat)
+    RHs = ea.divide(esat).clamp(0, 1)
 
     # Soil and canopy LST
     LST_canopy = canopy_LST(LST_avg, t_avg, fc, mu_c, mu_s, RHs, delta, gamma)
     LST_soil = soil_LST(LST_avg, LST_canopy, Rs_MJ_cor, Rld_MJ, tauS, tauL, emissivity, albedo)
 
-    # Daily mean net radiation (total, soil and canopy, soil heat flux) (MJ m-2 d-1)
-    Rn, Rnc, Rns, G, AEs = net_radiation(emissivity, LST_canopy, LST_soil, Rs_MJ_cor, Rld_MJ, albedo, tauS, tauL)
+    # Daily net radiation (total, canopy, and soil) (MJ m-2 d-1)
+    Rn, Rnc, Rns = net_radiation(emissivity, LST_canopy, LST_soil, Rs_MJ_cor, Rld_MJ, albedo, tauS, tauL)
+
+    # Daily soil heat flux and available energy (MJ m-2 d-1)
+    G, AEs = soil_heat_flux(Rns, Rld_night_MJ, tauL, sunrise_ts, LST_min, emissivity)
 
     # Isothermal canopy net radiation and isothermal soil available energy
     Rnci = isothermal_canopy_net_radiation(Rnc, tauL, emissivity, t_avg, LST_canopy)
@@ -176,8 +186,11 @@ def et(
     LST_canopy = canopy_LST(LST_avg, t_avg, fc, mu_c, mu_s, RHs, delta, gamma)
     LST_soil = soil_LST(LST_avg, LST_canopy, Rs_MJ_cor, Rld_MJ, tauS, tauL, emissivity, albedo)
 
-    # Daily mean net radiation (total, soil and canopy, soil heat flux) (MJ m-2 d-1)
-    Rn, Rnc, Rns, G, AEs = net_radiation(emissivity, LST_canopy, LST_soil, Rs_MJ_cor, Rld_MJ, albedo, tauS, tauL)
+    # Daily net radiation (total, canopy, and soil) (MJ m-2 d-1)
+    Rn, Rnc, Rns = net_radiation(emissivity, LST_canopy, LST_soil, Rs_MJ_cor, Rld_MJ, albedo, tauS, tauL)
+
+    # Daily soil heat flux and available energy (MJ m-2 d-1)
+    G, AEs = soil_heat_flux(Rns, Rld_night_MJ, tauL, sunrise_ts, LST_min, emissivity)
 
     # Isothermal canopy net radiation and isothermal soil available energy
     Rnci = isothermal_canopy_net_radiation(Rnc, tauL, emissivity, t_avg, LST_canopy)
@@ -237,7 +250,7 @@ def water_mask(landcover, water_classes):
     ee.Image
 
     """
-    return landcover.remap(water_classes, [1] * len(water_classes), 0).eq(1).rename('water_mask')
+    return landcover.remap(water_classes, [1] * len(water_classes), 0).eq(1).rename("water_mask")
 
 
 def aerodynamic_mask(landcover, lai, aero_classes, aero_lai_classes):
@@ -267,7 +280,7 @@ def aerodynamic_mask(landcover, lai, aero_classes, aero_lai_classes):
             .And(lai.lt(1))
         )
 
-    return aero.rename('aero_mask')
+    return aero.rename("aero_mask")
 
 
 def clear_sky_terms(time_start, lat, elev, srad):
@@ -312,16 +325,16 @@ def clear_sky_terms(time_start, lat, elev, srad):
     ratio = Rs_MJ.divide(Rso_MJ.where(Rso_MJ.eq(0), 1)).clamp(0.3, 1)
     fcd = ratio.multiply(1.35).subtract(0.35)
 
-    return Rs_MJ.rename('Rs_MJ'), Ra_MJ.rename('Ra_MJ'), fcd.rename('fcd'), sunrise_ts.rename('sunrise_ts')
+    return Rs_MJ.rename("Rs_MJ"), Ra_MJ.rename("Ra_MJ"), fcd.rename("fcd"), sunrise_ts.rename("sunrise_ts")
 
 
-def daily_avg_lst(tminK, lst, sunrise_ts, t_avg):
+def daily_avg_lst(LST_min, lst, sunrise_ts, t_avg):
     """Daily mean land surface temperature
 
     Parameters
     ----------
-    tminK : ee.Image
-        Daily minimum air temperature [K].
+    LST_min : ee.Image
+        Daily minimum land surface temperature [K].
     lst : ee.Image
         Land Surface Temperature [K].
     sunrise_ts : ee.Image
@@ -334,7 +347,6 @@ def daily_avg_lst(tminK, lst, sunrise_ts, t_avg):
     ee.Image
 
     """
-    LST_min = tminK.subtract(1)
     LST_max = lst.expression(
         "LST_min + (LST - LST_min) / (cos((10 - 12.5) / (12.5 - sunrise_ts) / 2 * PI))",
         {"PI": pi, "LST_min": LST_min, "LST": lst, "sunrise_ts": sunrise_ts},
@@ -377,7 +389,7 @@ def canopy_LST(LST_avg, t_avg, fc, mu_c, mu_s, RHs, delta, gamma):
     
     return ee.Image().expression(
         "t_avg + beta * (LST_avg - t_avg)", {"t_avg": t_avg, "LST_avg": LST_avg, "beta": beta}
-    ).rename('LST_canopy')
+    ).rename("LST_canopy")
 
 
 def soil_LST(LST_avg, LST_canopy, Rs_MJ, Rld_MJ, tauS, tauL, emissivity, albedo):
@@ -423,7 +435,7 @@ def soil_LST(LST_avg, LST_canopy, Rs_MJ, Rld_MJ, tauS, tauL, emissivity, albedo)
         {"LST_canopy": LST_canopy, "LST_avg": LST_avg, "tauL": tauL}
     )
 
-    return LST_soil.min(LST_soil_max).rename('LST_soil')
+    return LST_soil.min(LST_soil_max).rename("LST_soil")
 
 
 def RHs_model(ea, esat, delta, LST_soil, t_avg, mu_s, water):
@@ -454,13 +466,13 @@ def RHs_model(ea, esat, delta, LST_soil, t_avg, mu_s, water):
     RHs = ee.Image().expression(
         "ea / (esat + delta * (LST_soil - ta) * (mu_s - 1) / mu_s)",
         {"ea": ea, "esat": esat, "mu_s": mu_s, "delta": delta, "LST_soil": LST_soil, "ta": t_avg}
-    )
+    ).clamp(0, 1)
     
     return RHs.where(water, 1).rename("RHs")
 
 
 def net_radiation(emissivity, LST_canopy, LST_soil, Rs_MJ, Rld_MJ, albedo, tauS, tauL):
-    """
+    """Daily total, canopy, and soil net radiation.
 
     Parameters
     ----------
@@ -483,7 +495,12 @@ def net_radiation(emissivity, LST_canopy, LST_soil, Rs_MJ, Rld_MJ, albedo, tauS,
 
     Returns
     -------
-    ee.Image
+    Rn : ee.Image
+        Total net radiation [MJ m-2 d-1].
+    Rnc : ee.Image
+        Canopy net radiation [MJ m-2 d-1].
+    Rns : ee.Image
+        Soil net radiation [MJ m-2 d-1].
 
     """
     # Net radiation at soil
@@ -506,10 +523,76 @@ def net_radiation(emissivity, LST_canopy, LST_soil, Rs_MJ, Rld_MJ, albedo, tauS,
         }
     ).max(0).rename("Rnc")
 
-    # Soil heat flux
-    G = ee.Image().expression("0.35 * Rns - 1.5", {"Rns": Rns}).rename("G")
-    
-    return Rnc.add(Rns).rename('Rn'), Rnc, Rns, G, Rns.subtract(G).rename('AEs')
+    return Rnc.add(Rns).rename("Rn"), Rnc, Rns
+
+
+def soil_heat_flux(Rns, Rld_night_MJ, tauL, sunrise_ts, LST_min, emissivity):
+    """Daily soil heat flux and available energy from daytime and nighttime radiation.
+
+    Parameters
+    ----------
+    Rns : ee.Image
+        Daily soil net radiation [MJ m-2 d-1].
+    Rld_night_MJ : ee.Image
+        Downward longwave radiation estimated at night [MJ m-2 d-1].
+        This is a full-day-equivalent rate, not energy integrated over the night.
+    tauL : ee.Image
+        Daily longwave transmissivity.
+    sunrise_ts : ee.Image
+        Local solar sunrise time [hours], between 0 and 12.
+    LST_min : ee.Image
+        Daily minimum land surface temperature [K].
+    emissivity : ee.Image
+        Broad-band surface emissivity.
+
+    Returns
+    -------
+    G : ee.Image
+        Daily soil heat flux [MJ m-2 d-1].
+    AEs : ee.Image
+        Daily soil available energy, Rns minus G [MJ m-2 d-1].
+
+    References
+    ----------
+    .. [Norman1995] Norman, J., Kustas, W., & Humes, K. (1995).
+       Source approach for estimating soil and vegetation energy fluxes in
+       observations of directional radiometric surface temperature.
+       *Agricultural and Forest Meteorology*, 77(3-4), 263-293.
+       https://doi.org/10.1016/0168-1923(95)02265-Y
+
+    .. [Voortman2015] Voortman, B., Bartholomeus, R., van der Zee, S.,
+       Bierkens, M., & Witte, J. (2015). Quantifying energy and water fluxes
+       in dry dune ecosystems of the Netherlands.
+       *Hydrology and Earth System Sciences*, 19, 3787-3805.
+       https://doi.org/10.5194/hess-19-3787-2015
+
+    """
+    daylength = ee.Image().expression("(12 - sunrise_ts) * 2", {"sunrise_ts": sunrise_ts})
+
+    # Scale the daily-equivalent net longwave rate by the fraction of the day
+    # spent in darkness. Cap nighttime net radiation at zero before partitioning.
+    Rns_night = ee.Image().expression(
+        "tauL * (Rld_night_MJ - emissivity * SIG * LST_min ** 4)"
+        " * (24 - daylength) / 24",
+        {
+            "tauL": tauL, "Rld_night_MJ": Rld_night_MJ, "emissivity": emissivity,
+            "SIG": SIG, "LST_min": LST_min, "daylength": daylength,
+        },
+    ).min(0)
+    Rns_day = Rns.subtract(Rns_night)
+
+    # Retain the daytime soil heat flux fraction following Norman et al. (1995).
+    Gratio_day = 0.35
+
+    # Adopt 0.75 based on the bare-sand nighttime fraction of 0.761
+    # reported by Voortman et al. (2015, Table 5).
+    Gratio_night = 0.75
+
+    G_daytime = Rns_day.multiply(Gratio_day)
+    G_night = Rns_night.multiply(Gratio_night)
+    G = G_daytime.add(G_night).rename("G")
+
+    return G, Rns.subtract(G).rename("AEs")
 
 
 def isothermal_canopy_net_radiation(Rnc, tauL, emissivity, t_avg, LST_canopy):
@@ -709,7 +792,7 @@ def aerodynamic_term(del_LC, fc, LST_soil, RHs, delta, gamma, u2, esat, ea):
 
 
 def Rld_atm_ASCE(emissivity, fcd, ea, t_avg):
-    """Downward long wave radiation from atmosphere
+    """Downward atmospheric longwave radiation [MJ m-2 d-1].
 
     Parameters
     ----------

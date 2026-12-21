@@ -425,9 +425,10 @@ class Collection:
                 if (et_reference_param not in self.model_args.keys() or
                         not self.model_args[et_reference_param]):
                     raise ValueError(f'{et_reference_param} was not set')
-
             if self.model_args['et_reference_resample'] not in RESAMPLE_METHODS:
-                raise ValueError(f'unsupported interp_resample: {interp_resample}')
+                raise ValueError(
+                  f'unsupported et_reference_resample: {self.model_args["et_reference_resample"]}'
+                )
 
             if isinstance(self.model_args['et_reference_source'], str):
                 # Assume a string source is a single image collection ID
