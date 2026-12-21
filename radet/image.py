@@ -168,7 +168,8 @@ class Image:
         if self.et_reference_factor and (self.et_reference_factor < 0):
             raise ValueError("et_reference_factor must be greater than zero")
         resample_methods = ["nearest", "bilinear", "bicubic"]
-        if self.et_reference_resample and (self.et_reference_resample.lower() not in resample_methods):
+        if (self.et_reference_resample and
+                (self.et_reference_resample.lower() not in resample_methods)):
             raise ValueError("unsupported et_reference_resample method")
 
         # Image projection and geotransform
@@ -469,26 +470,23 @@ class Image:
                 .select([self.et_reference_band])
             )
             et_reference_img = ee.Image(et_reference_coll.first())
-            if self.et_reference_resample in ["bilinear", "bicubic"]:
-                et_reference_img = et_reference_img.reproject(self.image.projection()).resample(
-                    self.et_reference_resample
-                )
+            if self.et_reference_resample.lower() in ["bilinear", "bicubic"]:
+                et_reference_img = et_reference_img.resample(self.et_reference_resample)
         else:
             raise ValueError(f"unsupported et_reference_source: {self.et_reference_source}")
 
         if self.et_reference_factor:
             et_reference_img = et_reference_img.multiply(self.et_reference_factor)
 
-        return et_reference_img.rename(["et_reference"]).set(self.properties)
-
         # Map ETr values directly to the input (i.e. Landsat) image pixels
         # The benefit of this is the ETr image is now in the same crs as the
         #   input image.  Not all models may want this though.
         # Note, doing this will cause the reference ET to be cloud masked.
-        # return (
-        #     self.ndvi.multiply(0).add(et_reference_img)
-        #     .rename(["et_reference"]).set(self.properties)
-        # )
+        return (
+            self.ndvi.multiply(0).add(et_reference_img)
+            .rename(["et_reference"]).set(self.properties)
+        )
+        # return et_reference_img.rename(["et_reference"]).set(self.properties)
 
     @lazy_property
     def et_fraction(self):
@@ -608,6 +606,7 @@ class Image:
                 lc_coll.filter(ee.Filter.calendarRange(lc_year, lc_year, "year")).first()
                 .set({"landcover_year": lc_year})
             )
+            self.properties["landcover_image"] = lc_img
         elif self.landcover_source == "USGS/NLCD_RELEASES/2020_REL/NALCMS":
             lc_img = ee.Image(self.landcover_source)
         elif self.landcover_source in ["ESA/WorldCover/v100/2020", "ESA/WorldCover/v200/2021"]:
