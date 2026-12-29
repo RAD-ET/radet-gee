@@ -126,6 +126,9 @@ covers the CONUS growing season. Use caution outside that domain.
 Before applying the NDMI cubic, RADET clamps raw NDMI to
 `[-0.584686, 0.727728]` to keep the correction on the increasing portion of the curve.
 
+See the [RADET harmonization analysis](https://github.com/RAD-ET/radet-analysis/tree/main/analysis/landsat_harmonization)
+for the fitting scripts, validation results, and instructions to reproduce the EVI2 and NDMI regressions.
+
 ### Model Output
 
 The primary output of the RADET model is the actual ET (ETa) in millimeters.
