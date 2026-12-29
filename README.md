@@ -117,9 +117,11 @@ For each raw TM/ETM+ index `x`, the OLI-equivalent index is
 | EVI2 | 0.012240732 | 1.154909399 | -0.326123713 | 0.106325920 |
 | NDMI | 0.018237259 | 1.024560403 | 0.172219352 | -0.802646978 |
 
-We fitted these coefficients for RADET by ordinary least squares using
-3,286,393 paired Landsat 7/8 Collection 2 surface reflectance
-observations from [Jensen et al.](https://doi.org/10.5281/zenodo.22033662)
+Following the methodology of [Jensen et al. (2026)](https://doi.org/10.1088/1748-9326/aec6b3),
+we independently developed third-order polynomial regressions for EVI2 and NDMI
+using their [paired Landsat 7/8 calibration dataset](https://doi.org/10.5281/zenodo.22033662).
+We fitted the coefficients by ordinary least squares using 3,286,393 paired
+Collection 2 surface reflectance observations
 with `split < 0.7` and nonmissing NLCD and Level I ecoregion labels.
 Applying ETM+ fits to TM assumes comparable index responses. The calibration
 covers the CONUS growing season. Use caution outside that domain.
