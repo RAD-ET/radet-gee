@@ -69,7 +69,9 @@ def ndmi_scaled(landsat_image, harmonize=False):
     """
     index = ee.Image(landsat_image).normalizedDifference(["nir", "swir1"])
     if harmonize:
-        # Limit raw NDMI to the increasing portion of the cubic.
+        # Limit raw NDMI to the increasing portion of the cubic to avoid
+        # unrealistic corrections at extreme values. This had no impact
+        # on scaled NDMI in the validation dataset.
         index = index.clamp(-0.584686, 0.727728)
         index = _cubic(index, _NDMI_TO_OLI)
     return index.unmask(0).add(0.3).divide(0.3).clamp(0, 1).rename("ndmi_scaled")
