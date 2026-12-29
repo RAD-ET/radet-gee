@@ -27,6 +27,38 @@ def sr_image(blue=0.2, green=0.2, red=0.2, nir=0.7, swir1=0.2, swir2=0.2, bt=300
     )
 
 
+@pytest.mark.parametrize(
+    'red,nir,swir1,evi2,ndmi_scaled,lai',
+    [
+        (0.1, 0.3, 0.45, 0.356472331, 0.422117095, 0.728154560),
+        (0.1, 0.1, 0.10, 0.012240732, 1.0, 0.011435629),
+        (0.1, 0.5, 0.20, 0.588448121, 1.0, 3.275893194),
+        (0.2, 0.19, 0.24, 0.0, 0.675642628, 0.124926322),
+    ],
+)
+def test_harmonize_indices_to_oli(red, nir, swir1, evi2, ndmi_scaled, lai):
+    # Fit inputs include negative EVI2 and NDMI before the RADET transforms.
+    image = sr_image(red=red, nir=nir, swir1=swir1)
+    evi2_image = landsat.evi2(image, harmonize=True)
+    ndmi_image = landsat.ndmi_scaled(image, harmonize=True)
+    result = utils.constant_image_value(ee.Image([
+        evi2_image, ndmi_image, landsat.lai_from_indices(evi2_image, ndmi_image),
+    ]))
+    assert result == pytest.approx(
+        {'evi2': evi2, 'ndmi_scaled': ndmi_scaled, 'lai': lai}, abs=1e-6
+    )
+
+
+@pytest.mark.parametrize(
+    'ndmi,expected',
+    [(-1.0, 0), (-0.9, 0), (-0.584686, 0), (0.727728, 1), (1.0, 1)],
+)
+def test_harmonize_ndmi_extremes(ndmi, expected):
+    image = sr_image(nir=(1 + ndmi) / 2, swir1=(1 - ndmi) / 2)
+    result = utils.constant_image_value(landsat.ndmi_scaled(image, harmonize=True))
+    assert result['ndmi_scaled'] == pytest.approx(expected)
+
+
 # Test the static methods of the class first
 # Do these need to be inside the TestClass?
 def test_Image_evi2_band_name():

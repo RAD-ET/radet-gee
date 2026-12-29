@@ -27,6 +27,7 @@ def lazy_property(fn):
 class Image:
     """Google Earth Engine - RADET for Landsat image"""
 
+    _CROSS_SENSOR_CORRECT = True  # Harmonize TM/ETM+ EVI2 and NDMI to OLI for LAI
     _C2_LST_CORRECT = True  # Enable (True) to recalculate LST with emissivity correction
     _C2_EMISSIVITY_CORRECT = True  # Enable (True) to apply emissivity correction
 
@@ -231,6 +232,9 @@ class Image:
             keyword arguments to pass through to cloud mask function
         kwargs : dict
             Keyword arguments to pass through to Image init function
+            cross_sensor_correct : bool, optional
+                Harmonize Landsat 4/5/7 EVI2 and NDMI to OLI for LAI only.
+                Defaults to True.
             c2_lst_correct : boolean, optional
                 Apply the Landsat Collection 2 LST emissivity correction.
             c2_emissivity_correct : boolean, optional
@@ -310,7 +314,23 @@ class Image:
             .add(ee.Image.constant(ee.List(offsets.get(spacecraft_id))))
         )
 
-        # YK - RADET used Disalexi albedo 
+        cross_sensor_correct = kwargs.pop("cross_sensor_correct", cls._CROSS_SENSOR_CORRECT)
+        if not isinstance(cross_sensor_correct, bool):
+            raise TypeError("cross_sensor_correct must be a boolean")
+
+        # Only the two indices used for LAI are harmonized.
+        evi2_image = landsat.evi2(prep_image)
+        ndmi_image = landsat.ndmi_scaled(prep_image)
+        if cross_sensor_correct:
+            is_tm_etm = ee.List(["LANDSAT_4", "LANDSAT_5", "LANDSAT_7"]).contains(spacecraft_id)
+            evi2_image = ee.Image(ee.Algorithms.If(
+                is_tm_etm, landsat.evi2(prep_image, harmonize=True), evi2_image
+            ))
+            ndmi_image = ee.Image(ee.Algorithms.If(
+                is_tm_etm, landsat.ndmi_scaled(prep_image, harmonize=True), ndmi_image
+            ))
+
+        # Keep Liang albedo on the native surface reflectance for every sensor.
         albedo_image = landsat.albedo_disalexi(prep_image)
         
         cloud_mask = ee.Algorithms.If(
@@ -371,7 +391,7 @@ class Image:
             [
                 albedo_image,
                 emissivity_image,
-                landsat.lai(prep_image),
+                landsat.lai_from_indices(evi2_image, ndmi_image),
                 lst_image,
                 landsat.ndvi(prep_image),
                 landsat.ndwi(prep_image),
