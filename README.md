@@ -87,6 +87,48 @@ The input Landsat image must have the following bands and properties:
 | `system:time_start` | Image datetime in milliseconds since 1970 |
 | `SPACECRAFT_ID`   | - Used to determine Landsat sensor type<br>- Must be one of: `LANDSAT_5`, `LANDSAT_7`, `LANDSAT_8`, `LANDSAT_9` |
 
+#### Cross-sensor correction for LAI
+
+`cross_sensor_correct` defaults to `True`. To reproduce the original uncorrected
+indices, set `cross_sensor_correct=False` in `Image.from_landsat_c2_sr` or
+`Image.from_image_id`, or pass `model_args={"cross_sensor_correct": False}` to `Collection`.
+
+When enabled, RADET converts Landsat 4/5 TM and Landsat 7 ETM+ EVI2 and NDMI
+to the Landsat 8 OLI scale for LAI estimation. It applies separate cubic fits
+to raw EVI2 and NDMI before clipping EVI2 and scaling NDMI. Landsat 8/9
+inputs are unchanged. All sensors retain their native reflectance for Liang
+albedo, NDVI, and NDWI. LST, emissivity, and QA processing are unchanged.
+
+We chose OLI as the reference to preserve the Landsat 8/9 ET estimates used
+in our Great Basin water balance analysis and the spatial patterns we reviewed
+during model development.
+
+Correcting individual reflectance bands can overestimate LAI in sparse
+vegetation. In 39,018 held-out Nevada shrubland pairs, correcting EVI2 and
+NDMI directly reduced mean LAI bias relative to OLI-derived LAI from +0.057
+with band-level correction to +0.008.
+
+For each raw TM/ETM+ index `x`, the OLI-equivalent index is
+`y = b0 + b1*x + b2*x^2 + b3*x^3`. Coefficients are rounded here.
+[landsat.py](radet/landsat.py) stores the full precision values.
+
+| Index | b0 | b1 | b2 | b3 |
+|---|---:|---:|---:|---:|
+| EVI2 | 0.012240732 | 1.154909399 | -0.326123713 | 0.106325920 |
+| NDMI | 0.018237259 | 1.024560403 | 0.172219352 | -0.802646978 |
+
+We fitted these coefficients for RADET by ordinary least squares using
+3,286,393 paired Landsat 7/8 Collection 2 surface reflectance
+observations from [Jensen et al.](https://doi.org/10.5281/zenodo.22033662)
+with `split < 0.7` and nonmissing NLCD and Level I ecoregion labels.
+Applying ETM+ fits to TM assumes comparable index responses. The calibration
+covers the CONUS growing season. Use caution outside that domain.
+Before applying the NDMI cubic, RADET clamps raw NDMI to
+`[-0.584686, 0.727728]` to keep the correction on the increasing portion of the curve.
+
+See the [RADET harmonization analysis](https://github.com/RAD-ET/radet-analysis/tree/main/analysis/landsat_harmonization)
+for the fitting scripts, validation results, and instructions to reproduce the EVI2 and NDMI regressions.
+
 ### Model Output
 
 The primary output of the RADET model is the actual ET (ETa) in millimeters.

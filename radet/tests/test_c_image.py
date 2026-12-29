@@ -688,6 +688,44 @@ def test_Image_from_landsat_c2_sr_exception():
         model.Image.from_landsat_c2_sr(ee.Image('FOO')).lai.getInfo()
 
 
+@pytest.mark.parametrize('sensor', [4, 5, 7, 8, 9])
+def test_cross_sensor_correct(sensor):
+    oli = sensor in (8, 9)
+    bands = ['SR_B1', 'SR_B2', 'SR_B3', 'SR_B4', 'SR_B5', 'SR_B7', 'ST_B6']
+    values = [9000, 11000, 12000, 20000, 17000, 14000, 44000]
+    if oli:
+        bands = [f'SR_B{i}' for i in range(1, 8)] + ['ST_B10']
+        values.insert(0, 8500)
+    image = (
+        ee.Image.constant(values + [21824 if oli else 5440, 9800])
+        .rename(bands + ['QA_PIXEL', 'ST_EMIS'])
+        .set({'SPACECRAFT_ID': f'LANDSAT_{sensor}', 'system:index': SCENE_ID,
+              'system:id': COLL_ID + SCENE_ID, 'system:time_start': SCENE_TIME})
+    )
+
+    def prepare(**kwargs):
+        return model.Image.from_landsat_c2_sr(
+            image, mask_ocean_flag=False, c2_lst_correct=False,
+            c2_emissivity_correct=False, **kwargs
+        ).image
+
+    combined = prepare().addBands(prepare(cross_sensor_correct=True))
+    result = utils.constant_image_value(combined.addBands(prepare(cross_sensor_correct=False)))
+    for band in ['albedo', 'lai', 'ndvi', 'ndwi', 'lst', 'emissivity']:
+        assert result[band] is not None
+        assert result[band + '_1'] == result[band]
+        if not oli and band == 'lai':
+            assert result[band] == pytest.approx(1.76422622527)
+            assert result[band + '_2'] != pytest.approx(result[band])
+        else:
+            assert result[band + '_2'] == result[band]
+
+
+def test_cross_sensor_correct_requires_boolean():
+    with pytest.raises(TypeError, match='cross_sensor_correct'):
+        model.Image.from_landsat_c2_sr(COLL_ID + SCENE_ID, cross_sensor_correct='False')
+
+
 def test_Image_from_landsat_c2_sr_scaling():
     """Test if Landsat SR images are being scaled"""
     sr_img = ee.Image('LANDSAT/LC08/C02/T1_L2/LC08_044033_20170716')

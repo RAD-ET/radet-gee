@@ -2,13 +2,27 @@ import ee
 # import openet.core.landsat
 
 
-def evi2(landsat_image):
+# RADET fit these ETM+ to OLI coefficients using paired L7/L8 observations
+# from Jensen et al. (2026), https://doi.org/10.5281/zenodo.22033662.
+# Apply y = b0 + b1*x + b2*x^2 + b3*x^3 to each raw index before clipping or scaling.
+_EVI2_TO_OLI = (0.01224073223736919, 1.1549093986633, -0.3261237129741594, 0.10632592010867685)
+_NDMI_TO_OLI = (0.018237259213269474, 1.024560403097618, 0.17221935205589506, -0.8026469782862159)
+
+
+def _cubic(index, coefficients):
+    b0, b1, b2, b3 = coefficients
+    return index.multiply(b3).add(b2).multiply(index).add(b1).multiply(index).add(b0)
+
+
+def evi2(landsat_image, harmonize=False):
     """Two band enhanced vegetation index
 
     Parameters
     ----------
     landsat_image : ee.Image
         Landsat image with standardized band names.
+    harmonize : bool, optional
+        Convert raw TM/ETM+ EVI2 to the OLI scale before clipping.
 
     Returns
     -------
@@ -22,19 +36,24 @@ def evi2(landsat_image):
         https://doi.org/10.1016/j.rse.2008.06.006
 
     """
-    return landsat_image.expression(
+    index = landsat_image.expression(
         "2.5 * (nir - red) / (nir + red * 2.4 + 1)",
         {"red": landsat_image.select("red"), "nir": landsat_image.select("nir")}
-    ).rename("evi2").clamp(0, 1.25)
+    )
+    if harmonize:
+        index = _cubic(index, _EVI2_TO_OLI)
+    return index.rename("evi2").clamp(0, 1.25)
 
 
-def ndmi_scaled(landsat_image):
+def ndmi_scaled(landsat_image, harmonize=False):
     """Normalized difference moisture index
 
     Parameters
     ----------
     landsat_image : ee.Image
         Landsat image with standardized band names.
+    harmonize : bool, optional
+        Convert raw TM/ETM+ NDMI to the OLI scale before scaling.
 
     Returns
     -------
@@ -48,11 +67,14 @@ def ndmi_scaled(landsat_image):
         https://doi.org/10.1016/S0034-4257(96)00067-3
 
     """
-    return (
-        ee.Image(landsat_image).normalizedDifference(["nir", "swir1"])
-        .unmask(0).add(0.3).divide(0.3).clamp(0, 1)
-        .rename("ndmi_scaled")
-    )
+    index = ee.Image(landsat_image).normalizedDifference(["nir", "swir1"])
+    if harmonize:
+        # Limit raw NDMI to the increasing portion of the cubic to avoid
+        # unrealistic corrections at extreme values. This had no impact
+        # on scaled NDMI in the validation dataset.
+        index = index.clamp(-0.584686, 0.727728)
+        index = _cubic(index, _NDMI_TO_OLI)
+    return index.unmask(0).add(0.3).divide(0.3).clamp(0, 1).rename("ndmi_scaled")
 
 
 def lai(landsat_image):
@@ -74,9 +96,14 @@ def lai(landsat_image):
         A Global Assessment. Remote Sensing, https://doi.org/10.3390/rs8070597
 
     """
-    return ee.Image(landsat_image).expression(
+    return lai_from_indices(evi2(landsat_image), ndmi_scaled(landsat_image))
+
+
+def lai_from_indices(evi2_image, ndmi_scaled_image):
+    """Compute LAI from clipped EVI2 and scaled NDMI images."""
+    return evi2_image.expression(
         "NDMI_scaled * (2.92 * sqrt(EVI2) - 0.43) ** 2",
-        {"EVI2": evi2(ee.Image(landsat_image)), "NDMI_scaled": ndmi_scaled(ee.Image(landsat_image))}
+        {"EVI2": evi2_image, "NDMI_scaled": ndmi_scaled_image},
     ).clamp(0, 8).rename("lai")
 
 
